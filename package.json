@@ -1,0 +1,14 @@
+{
+  "name": "wholesale-mail-system",
+  "version": "1.0.0",
+  "description": "卸営業メール管理システム",
+  "main": "server.js",
+  "scripts": {
+    "start": "node server.js",
+    "dev": "node server.js"
+  },
+  "dependencies": {
+    "express": "^4.18.2",
+    "nedb-promises": "^6.2.1"
+  }
+}

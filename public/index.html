@@ -1,0 +1,697 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>卸営業メール管理システム</title>
+<style>
+  :root {
+    --primary: #2563eb;
+    --primary-dark: #1d4ed8;
+    --success: #16a34a;
+    --danger: #dc2626;
+    --warning: #d97706;
+    --bg: #f1f5f9;
+    --card: #ffffff;
+    --border: #e2e8f0;
+    --text: #1e293b;
+    --muted: #64748b;
+    --apparel: #8b5cf6;
+    --beauty: #ec4899;
+    --misc: #f59e0b;
+    --health: #10b981;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Hiragino Sans', 'Yu Gothic', sans-serif; background: var(--bg); color: var(--text); font-size: 14px; }
+
+  /* ヘッダー */
+  header {
+    background: linear-gradient(135deg, #1e3a8a, #2563eb);
+    color: white; padding: 0 24px;
+    display: flex; align-items: center; justify-content: space-between;
+    height: 56px; box-shadow: 0 2px 8px rgba(0,0,0,0.2);
+    position: sticky; top: 0; z-index: 100;
+  }
+  header h1 { font-size: 18px; font-weight: 700; letter-spacing: 0.5px; }
+  .header-actions { display: flex; gap: 8px; }
+
+  /* レイアウト */
+  .container { max-width: 1400px; margin: 0 auto; padding: 20px 16px; }
+
+  /* 統計カード */
+  .stats { display: grid; grid-template-columns: repeat(4, 1fr); gap: 12px; margin-bottom: 20px; }
+  .stat-card {
+    background: var(--card); border-radius: 10px; padding: 16px 20px;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); border-left: 4px solid var(--primary);
+  }
+  .stat-card.replied { border-left-color: var(--success); }
+  .stat-card.mailed { border-left-color: var(--warning); }
+  .stat-card.pending { border-left-color: #94a3b8; }
+  .stat-label { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 0.5px; margin-bottom: 4px; }
+  .stat-value { font-size: 28px; font-weight: 800; color: var(--text); }
+
+  /* フィルター */
+  .filter-bar {
+    background: var(--card); border-radius: 10px; padding: 14px 16px;
+    display: flex; gap: 10px; align-items: center; flex-wrap: wrap;
+    box-shadow: 0 1px 3px rgba(0,0,0,0.08); margin-bottom: 16px;
+  }
+  .filter-bar input[type="text"] {
+    flex: 1; min-width: 180px; padding: 8px 12px; border: 1px solid var(--border);
+    border-radius: 6px; font-size: 14px; outline: none;
+  }
+  .filter-bar input:focus { border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.15); }
+  select {
+    padding: 8px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px; background: white; cursor: pointer; outline: none;
+  }
+  select:focus { border-color: var(--primary); }
+
+  /* ボタン */
+  .btn {
+    padding: 8px 16px; border: none; border-radius: 6px; cursor: pointer;
+    font-size: 13px; font-weight: 600; transition: all 0.15s; display: inline-flex;
+    align-items: center; gap: 5px; white-space: nowrap;
+  }
+  .btn-primary { background: var(--primary); color: white; }
+  .btn-primary:hover { background: var(--primary-dark); }
+  .btn-success { background: var(--success); color: white; }
+  .btn-success:hover { background: #15803d; }
+  .btn-danger { background: var(--danger); color: white; }
+  .btn-danger:hover { background: #b91c1c; }
+  .btn-outline { background: white; border: 1px solid var(--border); color: var(--text); }
+  .btn-outline:hover { background: var(--bg); }
+  .btn-sm { padding: 5px 10px; font-size: 12px; }
+  .btn-xs { padding: 3px 8px; font-size: 11px; }
+
+  /* テーブル */
+  .table-wrap { background: var(--card); border-radius: 10px; box-shadow: 0 1px 3px rgba(0,0,0,0.08); overflow: hidden; }
+  table { width: 100%; border-collapse: collapse; }
+  thead { background: #f8fafc; }
+  th { padding: 11px 14px; text-align: left; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: 0.4px; border-bottom: 1px solid var(--border); white-space: nowrap; }
+  td { padding: 12px 14px; border-bottom: 1px solid var(--border); vertical-align: middle; }
+  tr:last-child td { border-bottom: none; }
+  tbody tr:hover { background: #f8fafc; }
+
+  /* バッジ */
+  .badge {
+    display: inline-block; padding: 2px 8px; border-radius: 20px;
+    font-size: 11px; font-weight: 600; white-space: nowrap;
+  }
+  .badge-apparel { background: #ede9fe; color: var(--apparel); }
+  .badge-beauty { background: #fce7f3; color: var(--beauty); }
+  .badge-misc { background: #fef3c7; color: var(--warning); }
+  .badge-health { background: #d1fae5; color: var(--health); }
+  .badge-replied { background: #dcfce7; color: var(--success); }
+  .badge-no-reply { background: #f1f5f9; color: var(--muted); }
+  .badge-mail { background: #dbeafe; color: var(--primary); }
+
+  /* メール進捗バー */
+  .mail-progress { display: flex; gap: 2px; align-items: center; }
+  .mail-dot {
+    width: 10px; height: 10px; border-radius: 50%; background: var(--border);
+    cursor: default; flex-shrink: 0;
+  }
+  .mail-dot.sent { background: var(--primary); }
+  .mail-dot.last { background: var(--warning); box-shadow: 0 0 0 2px #fef3c7; }
+
+  /* モーダル */
+  .modal-overlay {
+    display: none; position: fixed; inset: 0; background: rgba(0,0,0,0.5);
+    z-index: 1000; align-items: center; justify-content: center; padding: 20px;
+  }
+  .modal-overlay.active { display: flex; }
+  .modal {
+    background: white; border-radius: 14px; width: 100%; max-width: 680px;
+    max-height: 90vh; overflow-y: auto; box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+  }
+  .modal-header {
+    padding: 20px 24px 16px; border-bottom: 1px solid var(--border);
+    display: flex; align-items: center; justify-content: space-between;
+    position: sticky; top: 0; background: white; z-index: 1;
+  }
+  .modal-header h2 { font-size: 16px; font-weight: 700; }
+  .modal-close { background: none; border: none; font-size: 22px; cursor: pointer; color: var(--muted); line-height: 1; }
+  .modal-close:hover { color: var(--text); }
+  .modal-body { padding: 20px 24px; }
+  .modal-footer { padding: 16px 24px; border-top: 1px solid var(--border); display: flex; gap: 8px; justify-content: flex-end; }
+
+  /* フォーム */
+  .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; }
+  .form-group { display: flex; flex-direction: column; gap: 5px; }
+  .form-group.full { grid-column: 1 / -1; }
+  label { font-size: 12px; font-weight: 600; color: var(--muted); }
+  input[type="text"], input[type="email"], input[type="tel"], textarea, select {
+    padding: 9px 12px; border: 1px solid var(--border); border-radius: 6px;
+    font-size: 14px; font-family: inherit; transition: border 0.15s;
+  }
+  input:focus, textarea:focus, select:focus { outline: none; border-color: var(--primary); box-shadow: 0 0 0 3px rgba(37,99,235,0.12); }
+  textarea { resize: vertical; min-height: 80px; }
+
+  /* メールログセクション */
+  .log-section { margin-top: 20px; }
+  .log-section h3 { font-size: 14px; font-weight: 700; margin-bottom: 12px; display: flex; align-items: center; gap: 8px; }
+  .log-tabs { display: flex; gap: 4px; flex-wrap: wrap; margin-bottom: 12px; }
+  .log-tab {
+    padding: 5px 12px; border-radius: 20px; font-size: 12px; font-weight: 600;
+    cursor: pointer; border: 1px solid var(--border); background: white; color: var(--muted);
+    transition: all 0.15s;
+  }
+  .log-tab:hover { border-color: var(--primary); color: var(--primary); }
+  .log-tab.active { background: var(--primary); color: white; border-color: var(--primary); }
+  .log-tab.has-log { background: #dbeafe; color: var(--primary); border-color: var(--primary); }
+  .log-tab.has-log.active { background: var(--primary); color: white; }
+  .log-editor { background: #f8fafc; border-radius: 8px; padding: 14px; border: 1px solid var(--border); }
+  .log-info { font-size: 11px; color: var(--muted); margin-top: 6px; }
+  .log-list { display: flex; flex-direction: column; gap: 8px; }
+  .log-item {
+    background: #f8fafc; border-radius: 8px; padding: 12px;
+    border-left: 3px solid var(--primary); font-size: 13px;
+  }
+  .log-item-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px; }
+  .log-item-round { font-weight: 700; color: var(--primary); font-size: 12px; }
+  .log-item-date { font-size: 11px; color: var(--muted); }
+  .log-item-subject { font-weight: 600; margin-bottom: 4px; }
+  .log-item-body { color: var(--muted); white-space: pre-wrap; font-size: 12px; line-height: 1.5; }
+
+  /* インポートモーダル */
+  .import-area {
+    border: 2px dashed var(--border); border-radius: 8px; padding: 30px;
+    text-align: center; cursor: pointer; transition: all 0.15s;
+  }
+  .import-area:hover, .import-area.drag { border-color: var(--primary); background: #eff6ff; }
+  .import-area p { color: var(--muted); margin-top: 8px; font-size: 13px; }
+
+  /* トースト */
+  .toast {
+    position: fixed; bottom: 24px; right: 24px; background: #1e293b; color: white;
+    padding: 12px 20px; border-radius: 8px; font-size: 13px; font-weight: 600;
+    box-shadow: 0 4px 16px rgba(0,0,0,0.3); z-index: 9999;
+    transform: translateY(80px); transition: transform 0.3s; pointer-events: none;
+  }
+  .toast.show { transform: translateY(0); }
+  .toast.success { border-left: 4px solid var(--success); }
+  .toast.error { border-left: 4px solid var(--danger); }
+
+  /* 空状態 */
+  .empty { text-align: center; padding: 60px 20px; color: var(--muted); }
+  .empty-icon { font-size: 48px; margin-bottom: 12px; }
+
+  /* レスポンシブ */
+  @media (max-width: 768px) {
+    .stats { grid-template-columns: repeat(2, 1fr); }
+    .form-grid { grid-template-columns: 1fr; }
+    table { font-size: 12px; }
+    th, td { padding: 8px 10px; }
+    .hide-mobile { display: none; }
+  }
+</style>
+</head>
+<body>
+
+<header>
+  <h1>📦 卸営業メール管理システム</h1>
+  <div class="header-actions">
+    <button class="btn btn-outline btn-sm" onclick="openImport()">📥 CSVインポート</button>
+    <button class="btn btn-primary btn-sm" onclick="openAdd()">＋ 新規登録</button>
+  </div>
+</header>
+
+<div class="container">
+  <!-- 統計 -->
+  <div class="stats" id="stats">
+    <div class="stat-card"><div class="stat-label">総件数</div><div class="stat-value" id="st-total">-</div></div>
+    <div class="stat-card mailed"><div class="stat-label">メール送信済み</div><div class="stat-value" id="st-mailed">-</div></div>
+    <div class="stat-card replied"><div class="stat-label">返信あり</div><div class="stat-value" id="st-replied">-</div></div>
+    <div class="stat-card pending"><div class="stat-label">未返信</div><div class="stat-value" id="st-pending">-</div></div>
+  </div>
+
+  <!-- フィルター -->
+  <div class="filter-bar">
+    <input type="text" id="search" placeholder="🔍 会社名・住所・メールで検索..." oninput="loadList()">
+    <select id="f-genre" onchange="loadList()">
+      <option value="">全ジャンル</option>
+      <option value="アパレル">アパレル</option>
+      <option value="美容品">美容品</option>
+      <option value="雑貨">雑貨</option>
+      <option value="健康食品">健康食品</option>
+    </select>
+    <select id="f-reply" onchange="loadList()">
+      <option value="">返信 全て</option>
+      <option value="1">返信あり</option>
+      <option value="0">返信なし</option>
+    </select>
+    <span id="count-label" style="font-size:12px;color:var(--muted);margin-left:4px;"></span>
+  </div>
+
+  <!-- テーブル -->
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>会社名</th>
+          <th class="hide-mobile">住所</th>
+          <th class="hide-mobile">電話</th>
+          <th class="hide-mobile">メール</th>
+          <th>ジャンル</th>
+          <th>返信</th>
+          <th>送信回数</th>
+          <th>進捗</th>
+          <th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="list-body">
+        <tr><td colspan="9"><div class="empty"><div class="empty-icon">📭</div>データを読み込み中...</div></td></tr>
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 会社詳細/追加モーダル -->
+<div class="modal-overlay" id="modal-company">
+  <div class="modal">
+    <div class="modal-header">
+      <h2 id="modal-title">新規登録</h2>
+      <button class="modal-close" onclick="closeModal('modal-company')">×</button>
+    </div>
+    <div class="modal-body">
+      <input type="hidden" id="edit-id">
+      <div class="form-grid">
+        <div class="form-group full">
+          <label>会社名 *</label>
+          <input type="text" id="f-company_name" placeholder="株式会社〇〇">
+        </div>
+        <div class="form-group full">
+          <label>住所</label>
+          <input type="text" id="f-address" placeholder="東京都渋谷区...">
+        </div>
+        <div class="form-group">
+          <label>電話番号</label>
+          <input type="tel" id="f-phone" placeholder="03-0000-0000">
+        </div>
+        <div class="form-group">
+          <label>メールアドレス</label>
+          <input type="email" id="f-email" placeholder="info@example.com">
+        </div>
+        <div class="form-group">
+          <label>ジャンル</label>
+          <select id="f-genre-input">
+            <option value="">未設定</option>
+            <option value="アパレル">アパレル</option>
+            <option value="美容品">美容品</option>
+            <option value="雑貨">雑貨</option>
+            <option value="健康食品">健康食品</option>
+          </select>
+        </div>
+        <div class="form-group">
+          <label>返信ステータス</label>
+          <select id="f-has_reply">
+            <option value="0">未返信</option>
+            <option value="1">返信あり</option>
+          </select>
+        </div>
+        <div class="form-group full">
+          <label>メモ</label>
+          <textarea id="f-memo" placeholder="備考・担当者名など..."></textarea>
+        </div>
+      </div>
+
+      <!-- メールログ -->
+      <div class="log-section" id="log-section" style="display:none;">
+        <h3>📧 営業メールログ <span id="log-count-badge"></span></h3>
+        <div class="log-tabs" id="log-tabs"></div>
+        <div class="log-editor" id="log-editor" style="display:none;">
+          <div class="form-group" style="margin-bottom:10px;">
+            <label id="log-round-label">第1回 件名</label>
+            <input type="text" id="log-subject" placeholder="件名を入力">
+          </div>
+          <div class="form-group">
+            <label>本文</label>
+            <textarea id="log-body" style="min-height:120px;" placeholder="メール本文を入力..."></textarea>
+          </div>
+          <div class="log-info" id="log-sent-info"></div>
+          <div style="margin-top:10px; display:flex; gap:8px;">
+            <button class="btn btn-primary btn-sm" onclick="saveLog()">💾 保存</button>
+            <button class="btn btn-outline btn-sm" onclick="closeLogEditor()">キャンセル</button>
+          </div>
+        </div>
+        <div id="log-list-view" class="log-list"></div>
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-danger btn-sm" id="btn-delete" onclick="deleteCompany()" style="display:none;margin-right:auto;">削除</button>
+      <button class="btn btn-outline" onclick="closeModal('modal-company')">閉じる</button>
+      <button class="btn btn-primary" onclick="saveCompany()">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- CSVインポートモーダル -->
+<div class="modal-overlay" id="modal-import">
+  <div class="modal" style="max-width:500px;">
+    <div class="modal-header">
+      <h2>📥 CSVインポート</h2>
+      <button class="modal-close" onclick="closeModal('modal-import')">×</button>
+    </div>
+    <div class="modal-body">
+      <p style="margin-bottom:12px;font-size:13px;color:var(--muted);">
+        CSV形式でまとめてインポートできます。<br>
+        ヘッダー行に「会社名」「住所」「電話」「メール」「ジャンル」を含めてください。
+      </p>
+      <div class="import-area" id="import-area" onclick="document.getElementById('csv-file').click()"
+           ondragover="event.preventDefault();this.classList.add('drag')"
+           ondragleave="this.classList.remove('drag')"
+           ondrop="handleDrop(event)">
+        <div style="font-size:40px;">📂</div>
+        <p>クリックまたはドラッグ&ドロップでCSVファイルを選択</p>
+        <input type="file" id="csv-file" accept=".csv" style="display:none" onchange="handleFile(this.files[0])">
+      </div>
+      <div id="import-preview" style="margin-top:12px;"></div>
+      <div style="margin-top:12px; font-size:12px; color:var(--muted);">
+        <b>CSVサンプル形式：</b><br>
+        会社名,住所,電話,メール,ジャンル<br>
+        〇〇商事,東京都...,03-0000-0000,info@xx.com,アパレル
+      </div>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-outline" onclick="closeModal('modal-import')">閉じる</button>
+      <button class="btn btn-primary" id="btn-import" onclick="doImport()" disabled>インポート実行</button>
+    </div>
+  </div>
+</div>
+
+<!-- トースト -->
+<div class="toast" id="toast"></div>
+
+<script>
+let currentLogs = [];
+let selectedRound = null;
+let importData = null;
+const MAX_ROUNDS = 20;
+
+// ===== 初期化 =====
+window.onload = () => { loadStats(); loadList(); };
+
+// ===== 統計 =====
+async function loadStats() {
+  const d = await api('/api/stats');
+  document.getElementById('st-total').textContent = d.total;
+  document.getElementById('st-mailed').textContent = d.mailed;
+  document.getElementById('st-replied').textContent = d.replied;
+  document.getElementById('st-pending').textContent = d.total - d.replied;
+}
+
+// ===== リスト =====
+async function loadList() {
+  const q = document.getElementById('search').value;
+  const genre = document.getElementById('f-genre').value;
+  const reply = document.getElementById('f-reply').value;
+  const params = new URLSearchParams();
+  if (q) params.set('q', q);
+  if (genre) params.set('genre', genre);
+  if (reply !== '') params.set('reply', reply);
+
+  const rows = await api('/api/companies?' + params.toString());
+  document.getElementById('count-label').textContent = `${rows.length}件`;
+
+  const genreMap = {
+    'アパレル': 'apparel', '美容品': 'beauty', '雑貨': 'misc', '健康食品': 'health'
+  };
+
+  const tbody = document.getElementById('list-body');
+  if (!rows.length) {
+    tbody.innerHTML = `<tr><td colspan="9"><div class="empty"><div class="empty-icon">📭</div>データがありません</div></td></tr>`;
+    return;
+  }
+
+  tbody.innerHTML = rows.map(r => {
+    const g = genreMap[r.genre] || '';
+    const genreBadge = r.genre ? `<span class="badge badge-${g}">${r.genre}</span>` : '<span style="color:var(--muted);font-size:11px;">-</span>';
+    const replyBadge = r.has_reply
+      ? '<span class="badge badge-replied">✓ 返信あり</span>'
+      : '<span class="badge badge-no-reply">未返信</span>';
+    const mailBadge = r.mail_count > 0
+      ? `<span class="badge badge-mail">${r.mail_count}回送信</span>`
+      : '<span style="color:var(--muted);font-size:11px;">未送信</span>';
+
+    // 進捗ドット（最大10個表示）
+    const dots = Array.from({length: 10}, (_, i) => {
+      const round = i + 1;
+      const isSent = round <= (r.last_round || 0);
+      const isLast = round === r.last_round;
+      return `<div class="mail-dot ${isSent ? (isLast ? 'last' : 'sent') : ''}" title="第${round}回"></div>`;
+    }).join('');
+
+    return `<tr>
+      <td><b style="cursor:pointer;color:var(--primary);" onclick="openEdit(${r.id})">${esc(r.company_name)}</b></td>
+      <td class="hide-mobile" style="font-size:12px;color:var(--muted);max-width:150px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.address||'')}</td>
+      <td class="hide-mobile" style="font-size:12px;">${esc(r.phone||'')}</td>
+      <td class="hide-mobile" style="font-size:12px;">${r.email ? `<a href="mailto:${esc(r.email)}" style="color:var(--primary);">${esc(r.email)}</a>` : ''}</td>
+      <td>${genreBadge}</td>
+      <td><span onclick="toggleReply(${r.id}, this)" style="cursor:pointer;">${replyBadge}</span></td>
+      <td>${mailBadge}</td>
+      <td><div class="mail-progress">${dots}</div></td>
+      <td>
+        <button class="btn btn-outline btn-xs" onclick="openEdit(${r.id})">詳細</button>
+      </td>
+    </tr>`;
+  }).join('');
+}
+
+// ===== 返信フラグトグル =====
+async function toggleReply(id, el) {
+  const d = await api(`/api/companies/${id}/reply`, 'PATCH');
+  const badge = d.has_reply
+    ? '<span class="badge badge-replied">✓ 返信あり</span>'
+    : '<span class="badge badge-no-reply">未返信</span>';
+  el.innerHTML = badge;
+  loadStats();
+  toast(d.has_reply ? '返信ありに変更しました' : '未返信に変更しました', 'success');
+}
+
+// ===== モーダル =====
+function openAdd() {
+  document.getElementById('edit-id').value = '';
+  document.getElementById('modal-title').textContent = '新規登録';
+  document.getElementById('btn-delete').style.display = 'none';
+  clearForm();
+  document.getElementById('log-section').style.display = 'none';
+  openModal('modal-company');
+}
+
+async function openEdit(id) {
+  const d = await api(`/api/companies/${id}`);
+  document.getElementById('edit-id').value = id;
+  document.getElementById('modal-title').textContent = d.company_name;
+  document.getElementById('btn-delete').style.display = 'inline-flex';
+  document.getElementById('f-company_name').value = d.company_name;
+  document.getElementById('f-address').value = d.address || '';
+  document.getElementById('f-phone').value = d.phone || '';
+  document.getElementById('f-email').value = d.email || '';
+  document.getElementById('f-genre-input').value = d.genre || '';
+  document.getElementById('f-has_reply').value = d.has_reply;
+  document.getElementById('f-memo').value = d.memo || '';
+
+  currentLogs = d.logs || [];
+  renderLogTabs();
+  document.getElementById('log-section').style.display = 'block';
+  document.getElementById('log-list-view').innerHTML = '';
+  closeLogEditor();
+  openModal('modal-company');
+}
+
+function clearForm() {
+  ['f-company_name','f-address','f-phone','f-email','f-memo'].forEach(id => document.getElementById(id).value = '');
+  document.getElementById('f-genre-input').value = '';
+  document.getElementById('f-has_reply').value = '0';
+  currentLogs = [];
+}
+
+// ===== 保存 =====
+async function saveCompany() {
+  const id = document.getElementById('edit-id').value;
+  const body = {
+    company_name: document.getElementById('f-company_name').value.trim(),
+    address: document.getElementById('f-address').value.trim(),
+    phone: document.getElementById('f-phone').value.trim(),
+    email: document.getElementById('f-email').value.trim(),
+    genre: document.getElementById('f-genre-input').value,
+    memo: document.getElementById('f-memo').value.trim(),
+    has_reply: document.getElementById('f-has_reply').value,
+  };
+  if (!body.company_name) { toast('会社名を入力してください', 'error'); return; }
+
+  if (id) {
+    await api(`/api/companies/${id}`, 'PUT', body);
+    toast('更新しました', 'success');
+  } else {
+    await api('/api/companies', 'POST', body);
+    toast('登録しました', 'success');
+  }
+  closeModal('modal-company');
+  loadList(); loadStats();
+}
+
+async function deleteCompany() {
+  const id = document.getElementById('edit-id').value;
+  if (!confirm('この会社を削除しますか？メールログも全て削除されます。')) return;
+  await api(`/api/companies/${id}`, 'DELETE');
+  closeModal('modal-company');
+  toast('削除しました', 'success');
+  loadList(); loadStats();
+}
+
+// ===== メールログ =====
+function renderLogTabs() {
+  const tabs = document.getElementById('log-tabs');
+  const sentRounds = new Set(currentLogs.map(l => l.round));
+  tabs.innerHTML = Array.from({length: MAX_ROUNDS}, (_, i) => {
+    const r = i + 1;
+    const hasl = sentRounds.has(r);
+    return `<div class="log-tab ${hasl ? 'has-log' : ''}" onclick="selectRound(${r})" id="tab-${r}">第${r}回</div>`;
+  }).join('');
+
+  // ログ件数バッジ
+  document.getElementById('log-count-badge').innerHTML = currentLogs.length > 0
+    ? `<span class="badge badge-mail">${currentLogs.length}回送信済み</span>` : '';
+
+  // 送信済みログ一覧
+  const list = document.getElementById('log-list-view');
+  if (currentLogs.length > 0) {
+    list.innerHTML = '<b style="font-size:12px;color:var(--muted);display:block;margin-bottom:8px;">送信済みログ</b>' +
+      currentLogs.map(l => `
+        <div class="log-item">
+          <div class="log-item-header">
+            <span class="log-item-round">第${l.round}回</span>
+            <span class="log-item-date">${l.sent_at}</span>
+          </div>
+          <div class="log-item-subject">${esc(l.subject||'（件名なし）')}</div>
+          <div class="log-item-body">${esc(l.body||'')}</div>
+        </div>
+      `).join('');
+  } else {
+    list.innerHTML = '';
+  }
+}
+
+function selectRound(r) {
+  selectedRound = r;
+  document.querySelectorAll('.log-tab').forEach(t => t.classList.remove('active'));
+  document.getElementById(`tab-${r}`).classList.add('active');
+
+  const log = currentLogs.find(l => l.round === r);
+  document.getElementById('log-round-label').textContent = `第${r}回 件名`;
+  document.getElementById('log-subject').value = log ? log.subject || '' : '';
+  document.getElementById('log-body').value = log ? log.body || '' : '';
+  document.getElementById('log-sent-info').textContent = log ? `最終送信: ${log.sent_at}` : '未送信';
+  document.getElementById('log-editor').style.display = 'block';
+}
+
+function closeLogEditor() {
+  document.getElementById('log-editor').style.display = 'none';
+  document.querySelectorAll('.log-tab').forEach(t => t.classList.remove('active'));
+  selectedRound = null;
+}
+
+async function saveLog() {
+  const id = document.getElementById('edit-id').value;
+  if (!id || !selectedRound) return;
+  const body = {
+    round: selectedRound,
+    subject: document.getElementById('log-subject').value.trim(),
+    body: document.getElementById('log-body').value.trim(),
+  };
+  await api(`/api/companies/${id}/logs`, 'POST', body);
+
+  // ローカルキャッシュ更新
+  const existing = currentLogs.findIndex(l => l.round === selectedRound);
+  const now = new Date().toLocaleString('ja-JP');
+  if (existing >= 0) {
+    currentLogs[existing] = { ...currentLogs[existing], ...body, sent_at: now };
+  } else {
+    currentLogs.push({ round: selectedRound, ...body, sent_at: now });
+  }
+  renderLogTabs();
+  selectRound(selectedRound);
+  toast(`第${selectedRound}回ログを保存しました`, 'success');
+  loadList(); loadStats();
+}
+
+// ===== CSVインポート =====
+function openImport() {
+  importData = null;
+  document.getElementById('import-preview').innerHTML = '';
+  document.getElementById('btn-import').disabled = true;
+  document.getElementById('csv-file').value = '';
+  openModal('modal-import');
+}
+
+function handleDrop(e) {
+  e.preventDefault();
+  document.getElementById('import-area').classList.remove('drag');
+  handleFile(e.dataTransfer.files[0]);
+}
+
+function handleFile(file) {
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    importData = e.target.result;
+    const lines = importData.split('\n').filter(l => l.trim());
+    document.getElementById('import-preview').innerHTML = `
+      <div style="background:#f8fafc;border-radius:6px;padding:10px;font-size:12px;color:var(--muted);">
+        📄 <b>${file.name}</b> — ${lines.length - 1}件のデータを検出しました
+      </div>`;
+    document.getElementById('btn-import').disabled = false;
+  };
+  reader.readAsText(file, 'UTF-8');
+}
+
+async function doImport() {
+  if (!importData) return;
+  const res = await fetch('/api/import', {
+    method: 'POST',
+    headers: { 'Content-Type': 'text/csv' },
+    body: importData,
+  });
+  const d = await res.json();
+  if (d.ok) {
+    toast(`${d.count}件をインポートしました`, 'success');
+    closeModal('modal-import');
+    loadList(); loadStats();
+  } else {
+    toast('インポート失敗: ' + d.error, 'error');
+  }
+}
+
+// ===== ユーティリティ =====
+async function api(url, method = 'GET', body = null) {
+  const opts = { method, headers: {} };
+  if (body) { opts.headers['Content-Type'] = 'application/json'; opts.body = JSON.stringify(body); }
+  const res = await fetch(url, opts);
+  return res.json();
+}
+
+function openModal(id) { document.getElementById(id).classList.add('active'); }
+function closeModal(id) { document.getElementById(id).classList.remove('active'); }
+
+function esc(s) {
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+}
+
+let toastTimer;
+function toast(msg, type = 'success') {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.className = `toast ${type} show`;
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => el.classList.remove('show'), 2800);
+}
+
+// モーダル外クリックで閉じる
+document.querySelectorAll('.modal-overlay').forEach(o => {
+  o.addEventListener('click', e => { if (e.target === o) o.classList.remove('active'); });
+});
+</script>
+</body>
+</html>
